@@ -1,0 +1,627 @@
+-- 🎯 BT FINDER - IMAGENES EXACTAS COMO EL LINK
+local WEBHOOK = "https://discord.com/api/webhooks/1454303953931210793/MAidx_skveqXdyGE_zw8_ZTcSRtJpsPjn6txbndq3xz6PQzesbYE56nDg8ccZ_qYZPCg"
+
+print("🎯 BT Finder - Imágenes exactas como el link")
+
+-- ==================== FUNCIÓN PARA OBTENER WEBHOOK SEGÚN VALOR ====================
+local function obtenerWebhookPorValor(valor)
+    -- $1M/s hasta $9M/s
+    if valor >= 1000000 and valor < 10000000 then
+        return "https://discord.com/api/webhooks/1457232372025262183/fjL60LsJXBhz82t-cpb68CSAgj0IURhiNOFTv3c6t8NE3ra6fmWX9GLlKelifE6AnQuZ"
+    -- $10M/s hasta $99M/s  
+    elseif valor >= 10000000 and valor < 100000000 then
+        return "https://discord.com/api/webhooks/1457232461980369014/eSL9AUNhQNtRYg4lVHKKj6sbD_IAM5cnFT1z5qhuE2U1GOqOByu0tX_XaMOrnbWNuce7"
+    -- $100M/s hasta más
+    elseif valor >= 100000000 then
+        return "https://discord.com/api/webhooks/1457232516611047547/RoAIqdber1Ulg5Ip7sLyFP3tP9Hg-xdTzSiKElwRT-xNgvQOw173RcDVO4IJG7ask47G"
+    -- Menos de $1M/s (usa el webhook original para estos)
+    else
+        return "https://discord.com/api/webhooks/1454303953931210793/MAidx_skveqXdyGE_zw8_ZTcSRtJpsPjn6txbndq3xz6PQzesbYE56nDg8ccZ_qYZPCg"
+    end
+end
+
+-- ==================== COLORES EXACTOS DE DISCORD ====================
+local COLORES_DISCORD = {
+    CELESTE = 3447003,      -- $1M - $49M/s
+    AMARILLO = 16776960,    -- $50M - $399M/s  
+    MORADO = 10181046,      -- $400M - $999M/s
+    ROJO = 15548997,        -- $1B/s o más
+    VERDE = 5763719         -- Menos de $1M/s
+}
+
+-- ==================== HISTORIAL DE SERVIDORES ====================
+local visitedServers = {}
+local serverHistory = {}
+local MAX_HISTORY = 100
+
+-- ==================== FUNCIÓN PARA CONVERTIR VALOR ====================
+local function convertirValorBrainrot(textoDinero)
+    local num, letra = textoDinero:match("%$(%d+[%.%d]*)%s*([mMbB]?)%/?s?")
+    if not num then return 0, "" end
+    
+    local valorNum = tonumber(num)
+    letra = letra:lower()
+    
+    if letra == "b" then valorNum = valorNum * 1000000000
+    elseif letra == "m" then valorNum = valorNum * 1000000 end
+    
+    return valorNum, letra
+end
+
+-- ==================== OBTENER NOMBRE ====================
+local function obtenerNombreBrainrot(objetoConDinero)
+    if objetoConDinero.Parent then
+        for _, hermano in pairs(objetoConDinero.Parent:GetChildren()) do
+            if hermano:IsA("TextLabel") and hermano.Text then
+                local textoHermano = tostring(hermano.Text)
+                if textoHermano ~= "" and not textoHermano:find("%$") then
+                    return textoHermano:gsub("^%s*(.-)%s*$", "%1")
+                end
+            end
+        end
+    end
+    return "Brainrot"
+end
+
+-- ==================== BUSCAR BRAINROTS CON FILTRO XM/s y XB/s ====================
+local function buscarBrainrotsConNombres()
+    local encontrados = {}
+    
+    for _, objeto in pairs(workspace:GetDescendants()) do
+        if objeto:IsA("TextLabel") then
+            local texto = tostring(objeto.Text or "")
+            -- FILTRAR SOLO BRAINROTS CON $XM/s o $XB/s
+            if texto:find("%$%d+[%.%d]*[mM]%/s") or texto:find("%$%d+[%.%d]*[bB]%/s") then
+                local dinero = texto:match("%$%d+[%.%d]*[mMbB]%/s")
+                if dinero then
+                    local nombre = obtenerNombreBrainrot(objeto)
+                    local valorNum, letra = convertirValorBrainrot(dinero)
+                    
+                    local brainrotData = {
+                        nombre = nombre,
+                        dinero = dinero,
+                        valor = valorNum,
+                        letra = letra
+                    }
+                    
+                    table.insert(encontrados, brainrotData)
+                end
+            end
+        end
+    end
+    
+    -- Ordenar de mayor a menor valor
+    table.sort(encontrados, function(a, b)
+        return a.valor > b.valor
+    end)
+    
+    return encontrados
+end
+
+-- ==================== OBTENER IMAGEN EXACTA COMO EL LINK ====================
+local function obtenerImagenBrainrot(nombreBrainrot)
+    -- Formatear nombre exactamente como en el link que muestras
+    -- "Los Tipi Tacos" -> "Los_Tipi_Tacos"
+    local nombreFormateado = nombreBrainrot:gsub(" ", "_")
+    
+    -- Crear URL EXACTA como tu ejemplo: 
+    -- https://stealabrainrot.fandom.com/wiki/Los_Tipi_Tacos?file=Los_tipi_tacos.png
+    local nombreArchivo = nombreFormateado:lower()
+    local wikiUrl = "https://stealabrainrot.fandom.com/wiki/" .. nombreFormateado .. "?file=" .. nombreArchivo .. ".png"
+    
+    print("🔍 Buscando imagen para: " .. nombreBrainrot)
+    print("   🔗 URL: " .. wikiUrl)
+    
+    -- Intentar obtener directamente la imagen
+    local imagenUrl = "https://static.wikia.nocookie.net/stealabrainrot/images/"
+    
+    -- Patrones comunes para imágenes de brainrots
+    local patronesImagen = {
+        -- Patrón 1: Buscar en la página directa
+        function()
+            local success, response = pcall(function()
+                return (syn and syn.request or request){
+                    Url = wikiUrl,
+                    Method = "GET",
+                    Headers = {["User-Agent"] = "BT-Finder-Image-Scanner"}
+                }
+            end)
+            
+            if success and response and response.Body then
+                -- Buscar URL de imagen en la página
+                local imgUrl = response.Body:match('src="(https://static%.wikia%.nocookie%.net/stealabrainrot/images/[^"]-%.png)"')
+                if imgUrl then
+                    print("   ✅ Imagen encontrada en página")
+                    return imgUrl
+                end
+            end
+            return nil
+        end,
+        
+        -- Patrón 2: URL directa común de Fandom
+        function()
+            local urlDirecta = "https://static.wikia.nocookie.net/stealabrainrot/images/"
+            
+            -- Intentar diferentes formatos de nombres de archivo
+            local formatos = {
+                nombreArchivo .. ".png",
+                nombreFormateado .. ".png",
+                string.gsub(nombreFormateado, "_", "") .. ".png"
+            }
+            
+            for _, formato in ipairs(formatos) do
+                local testUrl = urlDirecta .. formato
+                print("   🔍 Probando: " .. testUrl)
+                
+                local success = pcall(function()
+                    local testResp = (syn and syn.request or request){
+                        Url = testUrl,
+                        Method = "HEAD"
+                    }
+                    return testResp.StatusCode == 200
+                end)
+                
+                if success then
+                    print("   ✅ Imagen encontrada directamente")
+                    return testUrl
+                end
+            end
+            return nil
+        end,
+        
+        -- Patrón 3: Buscar en la API de Fandom
+        function()
+            local apiUrl = "https://stealabrainrot.fandom.com/api.php?action=query&titles=" .. nombreFormateado .. "&prop=pageimages&format=json&pithumbsize=500"
+            
+            local success, response = pcall(function()
+                return (syn and syn.request or request){
+                    Url = apiUrl,
+                    Method = "GET"
+                }
+            end)
+            
+            if success and response and response.Body then
+                local json = game:GetService("HttpService"):JSONDecode(response.Body)
+                if json.query and json.query.pages then
+                    for _, page in pairs(json.query.pages) do
+                        if page.thumbnail then
+                            print("   ✅ Imagen desde API")
+                            return page.thumbnail.source
+                        end
+                    end
+                end
+            end
+            return nil
+        end
+    }
+    
+    -- Intentar todos los patrones
+    for _, patronFunc in ipairs(patronesImagen) do
+        local resultado = patronFunc()
+        if resultado then
+            return resultado
+        end
+        wait(0.5) -- Pequeña pausa entre intentos
+    end
+    
+    -- Si todo falla, crear URL basada en patrones comunes
+    print("   ⚠️  No se encontró imagen específica, usando patrón común")
+    
+    -- Convertir nombre a formato de archivo común
+    local nombreArchivoComun = nombreBrainrot:gsub(" ", "_"):lower()
+    
+    -- URL común para imágenes de brainrots
+    local urlComun = "https://static.wikia.nocookie.net/stealabrainrot/images/"
+    
+    -- Intentar diferentes variaciones
+    local variaciones = {
+        -- Para "Gold Los Cucarachas" -> "Gold_Los_Cucarachas.png"
+        nombreArchivoComun .. ".png",
+        -- Para nombres con espacios
+        string.gsub(nombreBrainrot, " ", "") .. ".png",
+        -- Solo primera palabra
+        (nombreBrainrot:match("^%S+") or "Brainrot") .. ".png"
+    }
+    
+    for _, variacion in ipairs(variaciones) do
+        local testUrl = urlComun .. variacion
+        print("   🔍 Probando variación: " .. testUrl)
+    end
+    
+    -- Fallback definitivo
+    local fallbackUrl = "https://static.wikia.nocookie.net/stealabrainrot/images/4/4c/Logo.png"
+    print("   🎯 Usando imagen por defecto: " .. fallbackUrl)
+    return fallbackUrl
+end
+
+-- ==================== OBTENER COLOR POR VALOR ====================
+local function obtenerColorPorValor(valor)
+    if valor >= 1000000000 then return COLORES_DISCORD.ROJO
+    elseif valor >= 400000000 then return COLORES_DISCORD.MORADO
+    elseif valor >= 50000000 then return COLORES_DISCORD.AMARILLO
+    elseif valor >= 1000000 then return COLORES_DISCORD.CELESTE
+    else return COLORES_DISCORD.VERDE end
+end
+
+-- ==================== FORMATO DE HORA DINÁMICO ====================
+local function obtenerFechaFormateada()
+    local tiempo = os.date("*t")
+    
+    -- Formatear hora
+    local hora = string.format("%d:%02d %s", 
+        tiempo.hour % 12 == 0 and 12 or tiempo.hour % 12,
+        tiempo.min,
+        tiempo.hour >= 12 and "PM" or "AM"
+    )
+    
+    return "Today at " .. hora
+end
+
+-- ==================== OBTENER LINK DEL SERVIDOR ====================
+local function obtenerLinkServidor()
+    local placeId = tostring(game.PlaceId)
+    local jobId = game.JobId
+    return "https://www.roblox.com/games/start?placeId=" .. placeId .. "&gameInstanceId=" .. jobId
+end
+
+-- ==================== ENVIAR BRAINROTS A DISCORD ====================
+local function enviarBrainrotDiscord(brainrots)
+    if #brainrots == 0 then 
+        print("❌ No hay brainrots con filtro XM/s o XB/s")
+        return 
+    end
+    
+    -- Obtener el brainrot que más genera
+    local topBrainrot = brainrots[1]
+    
+    -- OBTENER WEBHOOK CORRESPONDIENTE SEGÚN EL VALOR
+    local WEBHOOK_USAR = obtenerWebhookPorValor(topBrainrot.valor)
+    
+    -- OBTENER IMAGEN del brainrot que más genera
+    local imagenUrl = obtenerImagenBrainrot(topBrainrot.nombre)
+    
+    local colorBarra = obtenerColorPorValor(topBrainrot.valor)
+    local fechaHora = obtenerFechaFormateada()
+    local linkServidor = obtenerLinkServidor()
+    
+    -- Crear la lista de brainrots numerada (SOLO LOS 14 MEJORES)
+    local listaBrainrots = ""
+    local maxBrainrots = 14  -- SOLO 14 BRAINROTS COMO PIDES
+    
+    for i = 1, math.min(maxBrainrots, #brainrots) do
+        local brainrot = brainrots[i]
+        listaBrainrots = listaBrainrots .. i .. ". " .. brainrot.nombre .. " — " .. brainrot.dinero .. "\n"
+    end
+    
+    -- Determinar texto del Job ID según webhook
+    local jobIdTexto = ""
+    local jobIdValue = ""
+    
+    if topBrainrot.valor >= 100000000 then
+        jobIdTexto = "💀"  -- Webhook 3 (solo el emoji)
+        jobIdValue = "💀"  -- Valor para el campo
+    else
+        jobIdTexto = "Join"  -- Webhook 1 y 2
+        jobIdValue = "[Join](" .. linkServidor .. ")"  -- Link clickeable
+    end
+    
+    -- Nueva URL del avatar
+    local avatarUrl = "https://cdn.discordapp.com/attachments/1457223696505770065/1461195777496977428/IMG_2825.webp"
+    
+    print("🤖 Avatar del bot actualizado")
+    print("   🔗 URL del avatar: " .. avatarUrl)
+    print("📊 Mostrando los " .. math.min(maxBrainrots, #brainrots) .. " mejores brainrots")
+    print("🔗 Job ID: " .. jobIdValue)
+    print("📎 Link directo: " .. linkServidor)
+    
+    -- Crear el mensaje CORREGIDO con Job ID como link clickeable
+    local mensaje = {
+        username = "BT Finder",
+        avatar_url = avatarUrl,
+        embeds = {{
+            title = topBrainrot.nombre .. " — " .. topBrainrot.dinero,
+            color = colorBarra,
+            fields = {
+                {
+                    name = "Brainrots",
+                    value = "```" .. listaBrainrots .. "```",
+                    inline = false
+                },
+                {
+                    name = "Players Amount",
+                    value = "```" .. #game.Players:GetPlayers() .. "/8```",
+                    inline = true
+                },
+                {
+                    name = "Job ID",
+                    value = jobIdValue,  -- SIN backticks para que sea clickeable
+                    inline = true
+                }
+            },
+            thumbnail = {url = imagenUrl},
+            footer = {
+                text = "BT Finder |BETA| " .. fechaHora
+            }
+        }}
+    }
+    
+    -- DEPURACIÓN: Mostrar lo que se está enviando
+    print("📤 Intentando enviar a Discord...")
+    print("   Webhook: " .. WEBHOOK_USAR)
+    print("   Brainrots encontrados: " .. #brainrots)
+    print("   Brainrots mostrados: " .. math.min(maxBrainrots, #brainrots))
+    print("   Top Brainrot: " .. topBrainrot.nombre .. " — " .. topBrainrot.dinero)
+    print("   Job ID formato: " .. jobIdTexto .. " | Clickable: " .. tostring(jobIdTexto == "Join"))
+    
+    -- Enviar el webhook
+    local exito, error = pcall(function()
+        local json = game:GetService("HttpService"):JSONEncode(mensaje)
+        print("   JSON generado: " .. string.sub(json, 1, 200) .. "...")
+        
+        local requestFunc = syn and syn.request or http_request or request
+        if requestFunc then
+            local response = requestFunc({
+                Url = WEBHOOK_USAR, 
+                Method = "POST", 
+                Headers = {
+                    ["Content-Type"] = "application/json"
+                }, 
+                Body = json
+            })
+            
+            print("   Status Code: " .. (response.StatusCode or "N/A"))
+            print("   Status Message: " .. (response.StatusMessage or "N/A"))
+            
+            if response.Body then
+                print("   Response Body: " .. string.sub(response.Body, 1, 100))
+            end
+            
+            return response
+        else
+            error("No se encontró función de request")
+        end
+    end)
+    
+    if exito then 
+        -- Determinar qué webhook se usó
+        local webhookInfo = ""
+        if topBrainrot.valor >= 100000000 then
+            webhookInfo = "Webhook 3 ($100M/s+) - 💀"
+        elseif topBrainrot.valor >= 10000000 then
+            webhookInfo = "Webhook 2 ($10M-$99M/s) - Join (link)"
+        elseif topBrainrot.valor >= 1000000 then
+            webhookInfo = "Webhook 1 ($1M-$9M/s) - Join (link)"
+        else
+            webhookInfo = "Webhook Original (<$1M/s)"
+        end
+        
+        print("✅ ¡Brainrots enviados a Discord! → " .. webhookInfo)
+        print("   🎯 Top Brainrot: " .. topBrainrot.nombre .. " — " .. topBrainrot.dinero)
+        print("   📊 Brainrots mostrados: " .. math.min(maxBrainrots, #brainrots) .. " de " .. #brainrots)
+        
+        if topBrainrot.valor < 100000000 then
+            print("   🔗 Link de Join: " .. linkServidor)
+        end
+    else 
+        print("❌ ERROR enviando a Discord: " .. tostring(error))
+    end
+    
+    return true
+end
+
+-- ==================== SERVER HOP CON EXACTAMENTE 6 JUGADORES ====================
+local function serverHopSinRepetir()
+    local placeId = game.PlaceId
+    local currentServerId = game.JobId
+    
+    -- Registrar servidor actual como visitado
+    visitedServers[currentServerId] = true
+    table.insert(serverHistory, currentServerId:sub(1, 8))
+    
+    -- Mantener historial limitado
+    if #serverHistory > MAX_HISTORY then
+        table.remove(serverHistory, 1)
+    end
+    
+    print("🔍 Buscando servidor con EXACTAMENTE 6 jugadores...")
+    
+    -- Obtener lista de servidores públicos
+    local success, response = pcall(function()
+        return game:HttpGet("https://games.roblox.com/v1/games/" .. placeId .. "/servers/Public?sortOrder=Asc&limit=100")
+    end)
+    
+    if success then
+        local data = game:GetService("HttpService"):JSONDecode(response)
+        
+        if data and data.data then
+            local servidoresCon6 = {}  -- Servidores con EXACTAMENTE 6 jugadores
+            local servidoresCon56 = {} -- Servidores con 5-6 jugadores (alternativa)
+            local servidoresAlternativos = {} -- Otros servidores no llenos
+            
+            -- Filtrar servidores con EXACTAMENTE 6 jugadores
+            for _, server in ipairs(data.data) do
+                local serverId = tostring(server.id)
+                local playerCount = server.playing or 0
+                
+                -- Saltar si es el actual o ya visitado
+                if serverId ~= currentServerId and not visitedServers[serverId] then
+                    
+                    -- SOLO servidores con EXACTAMENTE 6 jugadores
+                    if playerCount == 6 then
+                        table.insert(servidoresCon6, {
+                            id = serverId,
+                            players = playerCount
+                        })
+                    -- Alternativa: servidores con 5-6 jugadores
+                    elseif playerCount >= 5 and playerCount <= 6 then
+                        table.insert(servidoresCon56, {
+                            id = serverId,
+                            players = playerCount
+                        })
+                    -- Servidores no llenos (pero no 6)
+                    elseif playerCount > 0 and playerCount < 8 then
+                        table.insert(servidoresAlternativos, {
+                            id = serverId,
+                            players = playerCount
+                        })
+                    end
+                end
+            end
+            
+            -- Seleccionar servidor (prioridad: 6 -> 5-6 -> alternativos)
+            local selectedServer = nil
+            
+            if #servidoresCon6 > 0 then
+                -- Seleccionar aleatorio entre servidores con EXACTAMENTE 6 jugadores
+                selectedServer = servidoresCon6[math.random(1, #servidoresCon6)]
+                print("🎯 Servidor con EXACTAMENTE " .. selectedServer.players .. "/8 jugadores ✓")
+            elseif #servidoresCon56 > 0 then
+                -- Si no hay con 6, tomar con 5-6
+                selectedServer = servidoresCon56[math.random(1, #servidoresCon56)]
+                print("🎯 Servidor con " .. selectedServer.players .. "/8 jugadores (5-6)")
+            elseif #servidoresAlternativos > 0 then
+                -- Si no hay con 5-6, tomar alternativo
+                selectedServer = servidoresAlternativos[math.random(1, #servidoresAlternativos)]
+                print("🎯 Servidor alternativo con " .. selectedServer.players .. "/8 jugadores")
+            else
+                print("⚠️  No hay servidores con 6 jugadores disponibles")
+                print("🔍 Buscando cualquier servidor no lleno...")
+                
+                -- Buscar cualquier servidor no lleno y no visitado
+                for _, server in ipairs(data.data) do
+                    local serverId = tostring(server.id)
+                    local playerCount = server.playing or 0
+                    
+                    if serverId ~= currentServerId and 
+                       not visitedServers[serverId] and 
+                       playerCount > 0 and playerCount < 8 then
+                        
+                        selectedServer = {
+                            id = serverId,
+                            players = playerCount
+                        }
+                        break
+                    end
+                end
+            end
+            
+            -- Conectar al servidor seleccionado
+            if selectedServer then
+                print("👥 Jugadores: " .. selectedServer.players .. "/8")
+                
+                -- VERIFICACIÓN EXTRA: Asegurar que no esté lleno
+                if selectedServer.players >= 8 then
+                    print("❌ ERROR: Servidor detectado como lleno, buscando otro...")
+                    
+                    -- Buscar otro servidor que no esté lleno
+                    for _, server in ipairs(data.data) do
+                        local serverId = tostring(server.id)
+                        local playerCount = server.playing or 0
+                        
+                        if serverId ~= currentServerId and 
+                           not visitedServers[serverId] and 
+                           playerCount < 8 and playerCount >= 5 then
+                            
+                            selectedServer = {
+                                id = serverId,
+                                players = playerCount
+                            }
+                            print("🎯 Nuevo servidor: " .. selectedServer.players .. "/8")
+                            break
+                        end
+                    end
+                end
+                
+                -- Intentar conectar al servidor (con verificación de no lleno)
+                if selectedServer and selectedServer.players < 8 then
+                    print("🔗 Conectando a servidor " .. selectedServer.id:sub(1, 8))
+                    
+                    local teleportSuccess = pcall(function()
+                        game:GetService("TeleportService"):TeleportToPlaceInstance(
+                            placeId, 
+                            selectedServer.id
+                        )
+                    end)
+                    
+                    if not teleportSuccess then
+                        print("⚠️  Error en teleport específico, usando método normal")
+                        game:GetService("TeleportService"):Teleport(placeId)
+                    end
+                else
+                    print("⚠️  No se encontró servidor válido, usando teleport normal")
+                    game:GetService("TeleportService"):Teleport(placeId)
+                end
+            else
+                print("⚠️  No se pudo encontrar servidor, reiniciando búsqueda...")
+                visitedServers = {}
+                serverHistory = {}
+                print("🔄 Limpiando historial y usando teleport normal")
+                game:GetService("TeleportService"):Teleport(placeId)
+            end
+        else
+            print("⚠️  No se obtuvieron datos de servidores, usando teleport normal")
+            game:GetService("TeleportService"):Teleport(placeId)
+        end
+    else
+        print("⚠️  Error al obtener lista de servidores, usando teleport normal")
+        game:GetService("TeleportService"):Teleport(placeId)
+    end
+    
+    return true
+end
+
+-- ==================== EJECUCIÓN PRINCIPAL ====================
+print("\n🎮 BT FINDER - IMÁGENES EXACTAS COMO LINK")
+print("🔗 Busca imágenes como: https://stealabrainrot.fandom.com/wiki/Nombre?file=nombre.png")
+print("🎯 Filtro activado: Solo $XM/s y $XB/s")
+print("🤖 Avatar del bot actualizado")
+print("⚡ VERSIÓN CORREGIDA - Envío a Discord")
+print("📊 Formato Discord:")
+print("   • Brainrot que más genera como título")
+print("   • Solo los 14 mejores brainrots en lista")
+print("   • Players Amount: X/8")
+print("   • Job ID: [Join] (link clickeable) o 💀")
+print("🔗 Webhooks por rango:")
+print("   $1M-$9M/s → Webhook 1 ([Join] link clickeable)")
+print("   $10M-$99M/s → Webhook 2 ([Join] link clickeable)")
+print("   $100M/s+ → Webhook 3 (💀 emoji)")
+print("   <$1M/s → Webhook Original")
+print("🔄 Server Hop: Aleatorio - EXACTAMENTE 6 jugadores")
+print("=" .. string.rep("=", 50))
+
+wait(3)
+
+-- Bucle principal
+local ciclo = 1
+while true do
+    print("\n⚡ CICLO #" .. ciclo .. " - " .. game.JobId:sub(1, 8))
+    print("👥 Jugadores actuales: " .. #game.Players:GetPlayers())
+    print("📊 Historial servidores: " .. #serverHistory .. "/" .. MAX_HISTORY)
+    
+    wait(5)
+    
+    local brainrots = buscarBrainrotsConNombres()
+    
+    if #brainrots > 0 then
+        print("🎯 Brainrots detectados: " .. #brainrots)
+        -- Mostrar solo los 14 mejores en consola también
+        local mostrarEnConsola = math.min(14, #brainrots)
+        for i = 1, mostrarEnConsola do
+            local brainrot = brainrots[i]
+            print("   " .. i .. ". " .. brainrot.nombre .. " — " .. brainrot.dinero)
+        end
+        if #brainrots > 14 then
+            print("   ... y " .. (#brainrots - 14) .. " más (no mostrados)")
+        end
+        enviarBrainrotDiscord(brainrots)
+    else
+        print("❌ No se encontraron brainrots con filtro XM/s o XB/s")
+    end
+    
+    wait(2)
+    print("🔄 Buscando servidor con EXACTAMENTE 6 jugadores...")
+    serverHopSinRepetir()
+    wait(10)
+    
+    ciclo = ciclo + 1
+end

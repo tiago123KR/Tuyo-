@@ -1,0 +1,832 @@
+-- 🎯 BT FINDER - IMAGENES EXACTAS COMO EL LINK
+local WEBHOOK = "https://discord.com/api/webhooks/1454303953931210793/MAidx_skveqXdyGE_zw8_ZTcSRtJpsPjn6txbndq3xz6PQzesbYE56nDg8ccZ_qYZPCg"
+
+print("🎯 BT Finder - Imágenes exactas como el link")
+
+-- ==================== FUNCIÓN PARA OBTENER WEBHOOK SEGÚN VALOR ====================
+local function obtenerWebhookPorValor(valor)
+    -- $1M/s hasta $9M/s
+    if valor >= 1000000 and valor < 10000000 then
+        return "https://discord.com/api/webhooks/1457232372025262183/fjL60LsJXBhz82t-cpb68CSAgj0IURhiNOFTv3c6t8NE3ra6fmWX9GLlKelifE6AnQuZ"
+    -- $10M/s hasta $99M/s  
+    elseif valor >= 10000000 and valor < 100000000 then
+        return "https://discord.com/api/webhooks/1457232461980369014/eSL9AUNhQNtRYg4lVHKKj6sbD_IAM5cnFT1z5qhuE2U1GOqOByu0tX_XaMOrnbWNuce7"
+    -- $100M/s hasta más
+    elseif valor >= 100000000 then
+        return "https://discord.com/api/webhooks/1457232516611047547/RoAIqdber1Ulg5Ip7sLyFP3tP9Hg-xdTzSiKElwRT-xNgvQOw173RcDVO4IJG7ask47G"
+    -- Menos de $1M/s (usa el webhook original para estos)
+    else
+        return "https://discord.com/api/webhooks/1454303953931210793/MAidx_skveqXdyGE_zw8_ZTcSRtJpsPjn6txbndq3xz6PQzesbYE56nDg8ccZ_qYZPCg"
+    end
+end
+
+-- ==================== COLORES EXACTOS DE DISCORD ====================
+local COLORES_DISCORD = {
+    CELESTE = 3447003,      -- $1M - $49M/s
+    AMARILLO = 16776960,    -- $50M - $399M/s  
+    MORADO = 10181046,      -- $400M - $999M/s
+    ROJO = 15548997,        -- $1B/s o más
+    VERDE = 5763719         -- Menos de $1M/s
+}
+
+-- ==================== HISTORIAL DE SERVIDORES ====================
+local visitedServers = {}
+local serverHistory = {}
+local MAX_HISTORY = 100
+
+-- ==================== FUNCIÓN PARA CONVERTIR VALOR ====================
+local function convertirValorBrainrot(textoDinero)
+    local num, letra = textoDinero:match("%$(%d+[%.%d]*)%s*([mMbB]?)%/?s?")
+    if not num then return 0, "" end
+    
+    local valorNum = tonumber(num)
+    letra = letra:lower()
+    
+    if letra == "b" then valorNum = valorNum * 1000000000
+    elseif letra == "m" then valorNum = valorNum * 1000000 end
+    
+    return valorNum, letra
+end
+
+-- ==================== OBTENER NOMBRE ====================
+local function obtenerNombreBrainrot(objetoConDinero)
+    if objetoConDinero.Parent then
+        for _, hermano in pairs(objetoConDinero.Parent:GetChildren()) do
+            if hermano:IsA("TextLabel") and hermano.Text then
+                local textoHermano = tostring(hermano.Text)
+                if textoHermano ~= "" and not textoHermano:find("%$") then
+                    return textoHermano:gsub("^%s*(.-)%s*$", "%1")
+                end
+            end
+        end
+    end
+    return "Brainrot"
+end
+
+-- ==================== BUSCAR BRAINROTS CON FILTRO XM/s y XB/s ====================
+local function buscarBrainrotsConNombres()
+    local encontrados = {}
+    
+    for _, objeto in pairs(workspace:GetDescendants()) do
+        if objeto:IsA("TextLabel") then
+            local texto = tostring(objeto.Text or "")
+            -- FILTRAR SOLO BRAINROTS CON $XM/s o $XB/s
+            if texto:find("%$%d+[%.%d]*[mM]%/s") or texto:find("%$%d+[%.%d]*[bB]%/s") then
+                local dinero = texto:match("%$%d+[%.%d]*[mMbB]%/s")
+                if dinero then
+                    local nombre = obtenerNombreBrainrot(objeto)
+                    local valorNum, letra = convertirValorBrainrot(dinero)
+                    
+                    local brainrotData = {
+                        nombre = nombre,
+                        dinero = dinero,
+                        valor = valorNum,
+                        letra = letra
+                    }
+                    
+                    table.insert(encontrados, brainrotData)
+                end
+            end
+        end
+    end
+    
+    -- Ordenar de mayor a menor valor
+    table.sort(encontrados, function(a, b)
+        return a.valor > b.valor
+    end)
+    
+    return encontrados
+end
+
+-- ==================== OBTENER IMAGEN EXACTA COMO EL LINK ====================
+local function obtenerImagenBrainrot(nombreBrainrot)
+    -- Formatear nombre exactamente como en el link que muestras
+    -- "Los Tipi Tacos" -> "Los_Tipi_Tacos"
+    local nombreFormateado = nombreBrainrot:gsub(" ", "_")
+    
+    -- Crear URL EXACTA como tu ejemplo: 
+    -- https://stealabrainrot.fandom.com/wiki/Los_Tipi_Tacos?file=Los_tipi_tacos.png
+    local nombreArchivo = nombreFormateado:lower()
+    local wikiUrl = "https://stealabrainrot.fandom.com/wiki/" .. nombreFormateado .. "?file=" .. nombreArchivo .. ".png"
+    
+    print("🔍 Buscando imagen para: " .. nombreBrainrot)
+    print("   🔗 URL: " .. wikiUrl)
+    
+    -- Intentar obtener directamente la imagen
+    local imagenUrl = "https://static.wikia.nocookie.net/stealabrainrot/images/"
+    
+    -- Patrones comunes para imágenes de brainrots
+    local patronesImagen = {
+        -- Patrón 1: Buscar en la página directa
+        function()
+            local success, response = pcall(function()
+                return (syn and syn.request or request){
+                    Url = wikiUrl,
+                    Method = "GET",
+                    Headers = {["User-Agent"] = "BT-Finder-Image-Scanner"}
+                }
+            end)
+            
+            if success and response and response.Body then
+                -- Buscar URL de imagen en la página
+                local imgUrl = response.Body:match('src="(https://static%.wikia%.nocookie%.net/stealabrainrot/images/[^"]-%.png)"')
+                if imgUrl then
+                    print("   ✅ Imagen encontrada en página")
+                    return imgUrl
+                end
+            end
+            return nil
+        end,
+        
+        -- Patrón 2: URL directa común de Fandom
+        function()
+            local urlDirecta = "https://static.wikia.nocookie.net/stealabrainrot/images/"
+            
+            -- Intentar diferentes formatos de nombres de archivo
+            local formatos = {
+                nombreArchivo .. ".png",
+                nombreFormateado .. ".png",
+                string.gsub(nombreFormateado, "_", "") .. ".png"
+            }
+            
+            for _, formato in ipairs(formatos) do
+                local testUrl = urlDirecta .. formato
+                print("   🔍 Probando: " .. testUrl)
+                
+                local success = pcall(function()
+                    local testResp = (syn and syn.request or request){
+                        Url = testUrl,
+                        Method = "HEAD"
+                    }
+                    return testResp.StatusCode == 200
+                end)
+                
+                if success then
+                    print("   ✅ Imagen encontrada directamente")
+                    return testUrl
+                end
+            end
+            return nil
+        end,
+        
+        -- Patrón 3: Buscar en la API de Fandom
+        function()
+            local apiUrl = "https://stealabrainrot.fandom.com/api.php?action=query&titles=" .. nombreFormateado .. "&prop=pageimages&format=json&pithumbsize=500"
+            
+            local success, response = pcall(function()
+                return (syn and syn.request or request){
+                    Url = apiUrl,
+                    Method = "GET"
+                }
+            end)
+            
+            if success and response and response.Body then
+                local json = game:GetService("HttpService"):JSONDecode(response.Body)
+                if json.query and json.query.pages then
+                    for _, page in pairs(json.query.pages) do
+                        if page.thumbnail then
+                            print("   ✅ Imagen desde API")
+                            return page.thumbnail.source
+                        end
+                    end
+                end
+            end
+            return nil
+        end
+    }
+    
+    -- Intentar todos los patrones
+    for _, patronFunc in ipairs(patronesImagen) do
+        local resultado = patronFunc()
+        if resultado then
+            return resultado
+        end
+        wait(0.5) -- Pequeña pausa entre intentos
+    end
+    
+    -- Si todo falla, crear URL basada en patrones comunes
+    print("   ⚠️  No se encontró imagen específica, usando patrón común")
+    
+    -- Convertir nombre a formato de archivo común
+    local nombreArchivoComun = nombreBrainrot:gsub(" ", "_"):lower()
+    
+    -- URL común para imágenes de brainrots
+    local urlComun = "https://static.wikia.nocookie.net/stealabrainrot/images/"
+    
+    -- Intentar diferentes variaciones
+    local variaciones = {
+        -- Para "Gold Los Cucarachas" -> "Gold_Los_Cucarachas.png"
+        nombreArchivoComun .. ".png",
+        -- Para nombres con espacios
+        string.gsub(nombreBrainrot, " ", "") .. ".png",
+        -- Solo primera palabra
+        (nombreBrainrot:match("^%S+") or "Brainrot") .. ".png"
+    }
+    
+    for _, variacion in ipairs(variaciones) do
+        local testUrl = urlComun .. variacion
+        print("   🔍 Probando variación: " .. testUrl)
+    end
+    
+    -- Fallback definitivo
+    local fallbackUrl = "https://static.wikia.nocookie.net/stealabrainrot/images/4/4c/Logo.png"
+    print("   🎯 Usando imagen por defecto: " .. fallbackUrl)
+    return fallbackUrl
+end
+
+-- ==================== OBTENER COLOR POR VALOR ====================
+local function obtenerColorPorValor(valor)
+    if valor >= 1000000000 then return COLORES_DISCORD.ROJO
+    elseif valor >= 400000000 then return COLORES_DISCORD.MORADO
+    elseif valor >= 50000000 then return COLORES_DISCORD.AMARILLO
+    elseif valor >= 1000000 then return COLORES_DISCORD.CELESTE
+    else return COLORES_DISCORD.VERDE end
+end
+
+-- ==================== FORMATO DE HORA DINÁMICO ====================
+local function obtenerFechaFormateada()
+    local tiempo = os.date("*t")
+    
+    -- Formatear hora
+    local hora = string.format("%d:%02d %s", 
+        tiempo.hour % 12 == 0 and 12 or tiempo.hour % 12,
+        tiempo.min,
+        tiempo.hour >= 12 and "PM" or "AM"
+    )
+    
+    return "Today at " .. hora
+end
+
+-- ==================== OBTENER LINK DEL SERVIDOR ====================
+local function obtenerLinkServidor()
+    local placeId = tostring(game.PlaceId)
+    local jobId = game.JobId
+    return "https://www.roblox.com/games/start?placeId=" .. placeId .. "&gameInstanceId=" .. jobId
+end
+
+-- ==================== SISTEMA DE SCANS CON EXPIRACIÓN ====================
+local TIEMPO_EXPIRACION = 240  -- 4 minutos en segundos
+local todosLosServers = {}  -- Tabla para acumular TODOS los servers encontrados
+local ARCHIVO_JSON = "scans_activos.json"
+
+-- ==================== CARGAR SERVERS EXISTENTES DEL ARCHIVO ====================
+local function cargarServersExistentes()
+    print("\n📂 CARGANDO SCANS EXISTENTES...")
+    
+    if not readfile then
+        print("⚠️  readfile no disponible, empezando desde cero")
+        todosLosServers = {}
+        return
+    end
+    
+    -- Verificar si el archivo existe
+    local archivoExiste = pcall(function()
+        readfile(ARCHIVO_JSON)
+        return true
+    end)
+    
+    if not archivoExiste then
+        print("📝 Archivo no encontrado, creando nuevo: " .. ARCHIVO_JSON)
+        todosLosServers = {}
+        return
+    end
+    
+    -- Leer y parsear el archivo
+    local success, contenido = pcall(function()
+        local texto = readfile(ARCHIVO_JSON)
+        return game:GetService("HttpService"):JSONDecode(texto)
+    end)
+    
+    if not success or not contenido then
+        print("⚠️  Error al leer archivo JSON, empezando desde cero")
+        todosLosServers = {}
+        return
+    end
+    
+    -- Convertir el JSON a nuestra estructura
+    todosLosServers = {}
+    local tiempoActual = os.time()
+    local serversCargados = 0
+    local serversExpirados = 0
+    
+    if contenido.servers and type(contenido.servers) == "table" then
+        for _, serverData in ipairs(contenido.servers) do
+            if serverData.data then
+                -- Calcular tiempo transcurrido desde el timestamp
+                local timestampStr = serverData.data.timestamp or ""
+                local tiempoServer = os.time()
+                
+                -- Intentar parsear el timestamp ISO
+                local year, month, day, hour, min, sec = timestampStr:match("(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)")
+                if year then
+                    tiempoServer = os.time({
+                        year = tonumber(year),
+                        month = tonumber(month),
+                        day = tonumber(day),
+                        hour = tonumber(hour),
+                        min = tonumber(min),
+                        sec = tonumber(sec)
+                    })
+                end
+                
+                local tiempoTranscurrido = tiempoActual - tiempoServer
+                
+                -- Solo cargar si no ha expirado
+                if tiempoTranscurrido <= TIEMPO_EXPIRACION then
+                    local server = {
+                        data = {
+                            brainrot_name = serverData.data.brainrot_name or "Desconocido",
+                            job_id = serverData.data.job_id or "unknown",
+                            join_script = serverData.data.join_script or "",
+                            money = serverData.data.money or "$0M/s",
+                            money_per_second = serverData.data.money_per_second or 0,
+                            place_id = serverData.data.place_id or game.PlaceId,
+                            players = serverData.data.players or "0/8",
+                            timestamp = timestampStr
+                        },
+                        type = "server_update",
+                        added_time = tiempoServer,  -- Usar timestamp del archivo
+                        unique_id = (serverData.data.brainrot_name or "") .. "_" .. 
+                                   (serverData.data.job_id or "") .. "_" .. 
+                                   (serverData.data.money_per_second or 0)
+                    }
+                    
+                    table.insert(todosLosServers, server)
+                    serversCargados = serversCargados + 1
+                else
+                    serversExpirados = serversExpirados + 1
+                end
+            end
+        end
+    end
+    
+    print("✅ Scans cargados correctamente")
+    print("📊 Estadísticas carga:")
+    print("   • Servers cargados: " .. serversCargados)
+    print("   • Servers expirados (no cargados): " .. serversExpirados)
+    print("   • Total en memoria: " .. #todosLosServers)
+end
+
+-- ==================== AGREGAR NUEVOS SERVERS ====================
+local function agregarNuevosServers(brainrots)
+    if #brainrots == 0 then return 0 end
+    
+    local timestamp = os.date("!%Y-%m-%dT%H:%M:%S") .. "." .. string.format("%06d", math.random(0, 999999))
+    local jobId = game.JobId
+    local placeId = game.PlaceId
+    local players = #game.Players:GetPlayers()
+    local tiempoUnix = os.time()
+    local nuevosAgregados = 0
+    
+    for _, brainrot in ipairs(brainrots) do
+        -- Crear objeto server
+        local nuevoServer = {
+            data = {
+                brainrot_name = brainrot.nombre,
+                job_id = jobId,
+                join_script = 'game:GetService("TeleportService"):TeleportToPlaceInstance(' .. placeId .. ', "' .. jobId .. '", game.Players.LocalPlayer)',
+                money = brainrot.dinero,
+                money_per_second = brainrot.valor,
+                place_id = placeId,
+                players = players .. "/8",
+                timestamp = timestamp
+            },
+            type = "server_update",
+            added_time = tiempoUnix,
+            unique_id = brainrot.nombre .. "_" .. jobId .. "_" .. brainrot.valor
+        }
+        
+        -- Verificar si ya existe (evitar duplicados exactos del MISMO scan)
+        local existe = false
+        for _, server in ipairs(todosLosServers) do
+            if server.unique_id == nuevoServer.unique_id then
+                existe = true
+                break
+            end
+        end
+        
+        if not existe then
+            table.insert(todosLosServers, nuevoServer)
+            nuevosAgregados = nuevosAgregados + 1
+        end
+    end
+    
+    print("📥 Nuevos servers agregados: " .. nuevosAgregados)
+    print("📊 Total servers acumulados: " .. #todosLosServers)
+    
+    return nuevosAgregados
+end
+
+-- ==================== LIMPIAR SERVERS EXPIRADOS ====================
+local function limpiarServersExpirados()
+    local tiempoActual = os.time()
+    local eliminados = 0
+    
+    for i = #todosLosServers, 1, -1 do
+        local server = todosLosServers[i]
+        local tiempoTranscurrido = tiempoActual - server.added_time
+        
+        if tiempoTranscurrido > TIEMPO_EXPIRACION then
+            table.remove(todosLosServers, i)
+            eliminados = eliminados + 1
+        end
+    end
+    
+    if eliminados > 0 then
+        print("🧹 Servers expirados eliminados: " .. eliminados)
+    end
+    
+    return eliminados
+end
+
+-- ==================== CREAR JSON COMPLETO ====================
+local function crearJsonCompleto()
+    -- Primero limpiar expirados
+    limpiarServersExpirados()
+    
+    -- Crear JSON como tu ejemplo
+    local jsonText = '{\n'
+    jsonText = jsonText .. '"count":' .. #todosLosServers .. ',\n'
+    jsonText = jsonText .. '"max_threshold":10000000000,\n'
+    jsonText = jsonText .. '"min_threshold":1000000,\n'
+    jsonText = jsonText .. '"servers":[\n'
+    
+    for i, server in ipairs(todosLosServers) do
+        -- Escapar comillas en join_script
+        local joinScript = server.data.join_script:gsub('"', '\\"')
+        
+        jsonText = jsonText .. '  {\n'
+        jsonText = jsonText .. '    "data":{\n'
+        jsonText = jsonText .. '      "brainrot_name":"' .. server.data.brainrot_name .. '",\n'
+        jsonText = jsonText .. '      "job_id":"' .. server.data.job_id .. '",\n'
+        jsonText = jsonText .. '      "join_script":"' .. joinScript .. '",\n'
+        jsonText = jsonText .. '      "money":"' .. server.data.money .. '",\n'
+        jsonText = jsonText .. '      "money_per_second":' .. server.data.money_per_second .. ',\n'
+        jsonText = jsonText .. '      "place_id":' .. server.data.place_id .. ',\n'
+        jsonText = jsonText .. '      "players":"' .. server.data.players .. '",\n'
+        jsonText = jsonText .. '      "timestamp":"' .. server.data.timestamp .. '"\n'
+        jsonText = jsonText .. '    },\n'
+        jsonText = jsonText .. '    "type":"server_update"\n'
+        jsonText = jsonText .. '  }'
+        
+        if i < #todosLosServers then
+            jsonText = jsonText .. ',\n'
+        else
+            jsonText = jsonText .. '\n'
+        end
+    end
+    
+    jsonText = jsonText .. ']\n'
+    jsonText = jsonText .. '}'
+    
+    return jsonText
+end
+
+-- ==================== GUARDAR JSON EN ARCHIVO ====================
+local function guardarJsonArchivo()
+    print("\n💾 GUARDANDO JSON ACTUALIZADO...")
+    
+    -- Crear JSON completo
+    local jsonContent = crearJsonCompleto()
+    
+    -- Intentar guardar
+    local success, errorMsg = pcall(function()
+        if writefile then
+            writefile(ARCHIVO_JSON, jsonContent)
+            
+            -- Mostrar estadísticas
+            local tiempoActual = os.time()
+            local serversActivos = 0
+            
+            for _, server in ipairs(todosLosServers) do
+                if tiempoActual - server.added_time <= TIEMPO_EXPIRACION then
+                    serversActivos = serversActivos + 1
+                end
+            end
+            
+            print("✅ JSON guardado: " .. ARCHIVO_JSON)
+            print("📊 Estadísticas guardado:")
+            print("   • Servers totales guardados: " .. #todosLosServers)
+            print("   • Servers activos (<4 min): " .. serversActivos)
+            print("   • Tiempo expiración: 4 minutos")
+            print("📍 Ruta: C:\\Users\\" .. (os.getenv("USERNAME") or "Usuario") .. "\\AppData\\Local\\Celery\\workspace\\" .. ARCHIVO_JSON)
+            
+            -- Mostrar lista de servers más recientes
+            print("\n📋 ÚLTIMOS 5 SERVERS AGREGADOS:")
+            print(string.rep("-", 60))
+            local inicio = math.max(1, #todosLosServers - 4)
+            for i = inicio, #todosLosServers do
+                local server = todosLosServers[i]
+                local tiempoTrans = os.time() - server.added_time
+                local minutos = math.floor(tiempoTrans / 60)
+                local segundos = tiempoTrans % 60
+                print(i .. ". " .. server.data.brainrot_name .. " — " .. server.data.money .. 
+                      " | Hace: " .. minutos .. "m " .. segundos .. "s")
+            end
+            print(string.rep("-", 60))
+            
+            return true
+        else
+            error("writefile no disponible")
+        end
+    end)
+    
+    if not success then
+        print("❌ Error al guardar JSON: " .. tostring(errorMsg))
+        print("📋 Mostrando JSON en consola:")
+        print(string.rep("=", 70))
+        print(jsonContent)
+        print(string.rep("=", 70))
+    end
+end
+
+-- ==================== ENVIAR BRAINROTS A DISCORD ====================
+local function enviarBrainrotDiscord(brainrots)
+    if #brainrots == 0 then 
+        print("❌ No hay brainrots con filtro XM/s o XB/s")
+        return 
+    end
+    
+    print("\n" .. string.rep("=", 60))
+    print("📊 PROCESANDO " .. #brainrots .. " BRAINROTS")
+    print(string.rep("=", 60))
+    
+    -- PRIMERO: Agregar nuevos servers a la lista acumulativa
+    local nuevos = agregarNuevosServers(brainrots)
+    
+    -- SEGUNDO: Guardar JSON actualizado (con TODOS los servers)
+    guardarJsonArchivo()
+    
+    -- TERCERO: Enviar a Discord solo los brainrots actuales
+    local topBrainrot = brainrots[1]
+    local WEBHOOK_USAR = obtenerWebhookPorValor(topBrainrot.valor)
+    local imagenUrl = obtenerImagenBrainrot(topBrainrot.nombre)
+    local colorBarra = obtenerColorPorValor(topBrainrot.valor)
+    local fechaHora = obtenerFechaFormateada()
+    local linkServidor = obtenerLinkServidor()
+    
+    -- Crear la lista de brainrots numerada (SOLO LOS 14 MEJORES)
+    local listaBrainrots = ""
+    local maxBrainrots = 14
+    
+    for i = 1, math.min(maxBrainrots, #brainrots) do
+        local brainrot = brainrots[i]
+        listaBrainrots = listaBrainrots .. i .. ". " .. brainrot.nombre .. " — " .. brainrot.dinero .. "\n"
+    end
+    
+    -- Determinar texto del Job ID según webhook
+    local jobIdValue = ""
+    if topBrainrot.valor >= 100000000 then
+        jobIdValue = "💀"
+    else
+        jobIdValue = "[Join](" .. linkServidor .. ")"
+    end
+    
+    -- Nueva URL del avatar
+    local avatarUrl = "https://cdn.discordapp.com/attachments/1457223696505770065/1461195777496977428/IMG_2825.webp"
+    
+    print("\n🤖 Enviando a Discord...")
+    print("   Webhook: " .. WEBHOOK_USAR)
+    print("   Top Brainrot: " .. topBrainrot.nombre .. " — " .. topBrainrot.dinero)
+    
+    -- Crear mensaje Discord
+    local mensaje = {
+        username = "BT Finder",
+        avatar_url = avatarUrl,
+        embeds = {{
+            title = topBrainrot.nombre .. " — " .. topBrainrot.dinero,
+            color = colorBarra,
+            fields = {
+                {
+                    name = "Brainrots",
+                    value = "```" .. listaBrainrots .. "```",
+                    inline = false
+                },
+                {
+                    name = "Players Amount",
+                    value = "```" .. #game.Players:GetPlayers() .. "/8```",
+                    inline = true
+                },
+                {
+                    name = "Job ID",
+                    value = jobIdValue,
+                    inline = true
+                }
+            },
+            thumbnail = {url = imagenUrl},
+            footer = {
+                text = "BT Finder |BETA| " .. fechaHora
+            }
+        }}
+    }
+    
+    -- Enviar webhook
+    local exito, error = pcall(function()
+        local json = game:GetService("HttpService"):JSONEncode(mensaje)
+        local requestFunc = syn and syn.request or http_request or request
+        if requestFunc then
+            local response = requestFunc({
+                Url = WEBHOOK_USAR, 
+                Method = "POST", 
+                Headers = {
+                    ["Content-Type"] = "application/json"
+                }, 
+                Body = json
+            })
+            return response
+        else
+            error("No se encontró función de request")
+        end
+    end)
+    
+    if exito then 
+        local webhookInfo = ""
+        if topBrainrot.valor >= 100000000 then
+            webhookInfo = "Webhook 3 ($100M/s+) - 💀"
+        elseif topBrainrot.valor >= 10000000 then
+            webhookInfo = "Webhook 2 ($10M-$99M/s) - Join (link)"
+        elseif topBrainrot.valor >= 1000000 then
+            webhookInfo = "Webhook 1 ($1M-$9M/s) - Join (link)"
+        else
+            webhookInfo = "Webhook Original (<$1M/s)"
+        end
+        
+        print("✅ ¡Brainrots enviados a Discord! → " .. webhookInfo)
+    else 
+        print("❌ ERROR enviando a Discord: " .. tostring(error))
+    end
+    
+    return true
+end
+
+-- ==================== SERVER HOP CON EXACTAMENTE 6 JUGADORES ====================
+local function serverHopSinRepetir()
+    local placeId = game.PlaceId
+    local currentServerId = game.JobId
+    
+    visitedServers[currentServerId] = true
+    table.insert(serverHistory, currentServerId:sub(1, 8))
+    
+    if #serverHistory > MAX_HISTORY then
+        table.remove(serverHistory, 1)
+    end
+    
+    print("🔍 Buscando servidor con EXACTAMENTE 6 jugadores...")
+    
+    local success, response = pcall(function()
+        return game:HttpGet("https://games.roblox.com/v1/games/" .. placeId .. "/servers/Public?sortOrder=Asc&limit=100")
+    end)
+    
+    if success then
+        local data = game:GetService("HttpService"):JSONDecode(response)
+        
+        if data and data.data then
+            local servidoresCon6 = {}
+            local servidoresCon56 = {}
+            local servidoresAlternativos = {}
+            
+            for _, server in ipairs(data.data) do
+                local serverId = tostring(server.id)
+                local playerCount = server.playing or 0
+                
+                if serverId ~= currentServerId and not visitedServers[serverId] then
+                    if playerCount == 6 then
+                        table.insert(servidoresCon6, {
+                            id = serverId,
+                            players = playerCount
+                        })
+                    elseif playerCount >= 5 and playerCount <= 6 then
+                        table.insert(servidoresCon56, {
+                            id = serverId,
+                            players = playerCount
+                        })
+                    elseif playerCount > 0 and playerCount < 8 then
+                        table.insert(servidoresAlternativos, {
+                            id = serverId,
+                            players = playerCount
+                        })
+                    end
+                end
+            end
+            
+            local selectedServer = nil
+            
+            if #servidoresCon6 > 0 then
+                selectedServer = servidoresCon6[math.random(1, #servidoresCon6)]
+                print("🎯 Servidor con EXACTAMENTE " .. selectedServer.players .. "/8 jugadores ✓")
+            elseif #servidoresCon56 > 0 then
+                selectedServer = servidoresCon56[math.random(1, #servidoresCon56)]
+                print("🎯 Servidor con " .. selectedServer.players .. "/8 jugadores (5-6)")
+            elseif #servidoresAlternativos > 0 then
+                selectedServer = servidoresAlternativos[math.random(1, #servidoresAlternativos)]
+                print("🎯 Servidor alternativo con " .. selectedServer.players .. "/8 jugadores")
+            else
+                print("⚠️  No hay servidores con 6 jugadores disponibles")
+                
+                for _, server in ipairs(data.data) do
+                    local serverId = tostring(server.id)
+                    local playerCount = server.playing or 0
+                    
+                    if serverId ~= currentServerId and 
+                       not visitedServers[serverId] and 
+                       playerCount > 0 and playerCount < 8 then
+                        
+                        selectedServer = {
+                            id = serverId,
+                            players = playerCount
+                        }
+                        break
+                    end
+                end
+            end
+            
+            if selectedServer then
+                print("👥 Jugadores: " .. selectedServer.players .. "/8")
+                
+                if selectedServer.players < 8 then
+                    print("🔗 Conectando a servidor " .. selectedServer.id:sub(1, 8))
+                    
+                    local teleportSuccess = pcall(function()
+                        game:GetService("TeleportService"):TeleportToPlaceInstance(
+                            placeId, 
+                            selectedServer.id
+                        )
+                    end)
+                    
+                    if not teleportSuccess then
+                        print("⚠️  Error en teleport específico, usando método normal")
+                        game:GetService("TeleportService"):Teleport(placeId)
+                    end
+                else
+                    print("⚠️  Servidor lleno, usando teleport normal")
+                    game:GetService("TeleportService"):Teleport(placeId)
+                end
+            else
+                print("⚠️  No se pudo encontrar servidor, usando teleport normal")
+                game:GetService("TeleportService"):Teleport(placeId)
+            end
+        else
+            print("⚠️  No se obtuvieron datos de servidores, usando teleport normal")
+            game:GetService("TeleportService"):Teleport(placeId)
+        end
+    else
+        print("⚠️  Error al obtener lista de servidores, usando teleport normal")
+        game:GetService("TeleportService"):Teleport(placeId)
+    end
+    
+    return true
+end
+
+-- ==================== EJECUCIÓN PRINCIPAL ====================
+print("\n🎮 BT FINDER - IMÁGENES EXACTAS COMO LINK")
+print("🔗 Busca imágenes como: https://stealabrainrot.fandom.com/wiki/Nombre?file=nombre.png")
+print("🎯 Filtro activado: Solo $XM/s y $XB/s")
+print("🤖 Avatar del bot actualizado")
+print("⚡ VERSIÓN ACUMULATIVA PERSISTENTE")
+print("💾 ARCHIVO: scans_activos.json")
+print("📈 ACUMULA: Lee el archivo existente y agrega nuevos")
+print("⏰ Expiración automática: 4 minutos por cada scan")
+print("🔄 Los antiguos NO se borran al encontrar nuevos")
+print("📊 Formato Discord: 14 mejores brainrots del scan actual")
+print("=" .. string.rep("=", 50))
+
+-- CARGAR SCANS EXISTENTES AL INICIO
+cargarServersExistentes()
+
+wait(3)
+
+-- Bucle principal
+local ciclo = 1
+while true do
+    print("\n" .. string.rep("=", 60))
+    print("⚡ CICLO #" .. ciclo .. " - " .. game.JobId:sub(1, 8))
+    print("👥 Jugadores actuales: " .. #game.Players:GetPlayers())
+    print("📊 Historial servidores: " .. #serverHistory .. "/" .. MAX_HISTORY)
+    print("💾 Servers acumulados: " .. #todosLosServers)
+    
+    wait(5)
+    
+    local brainrots = buscarBrainrotsConNombres()
+    
+    if #brainrots > 0 then
+        print("🎯 Brainrots detectados en este scan: " .. #brainrots)
+        local mostrarEnConsola = math.min(14, #brainrots)
+        for i = 1, mostrarEnConsola do
+            local brainrot = brainrots[i]
+            print("   " .. i .. ". " .. brainrot.nombre .. " — " .. brainrot.dinero)
+        end
+        if #brainrots > 14 then
+            print("   ... y " .. (#brainrots - 14) .. " más (no mostrados)")
+        end
+        enviarBrainrotDiscord(brainrots)
+    else
+        print("❌ No se encontraron brainrots con filtro XM/s o XB/s")
+    end
+    
+    wait(2)
+    print("🔄 Buscando servidor con EXACTAMENTE 6 jugadores...")
+    serverHopSinRepetir()
+    wait(10)
+    
+    ciclo = ciclo + 1
+end
